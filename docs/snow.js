@@ -16,13 +16,16 @@
       sway: [0.3, 1.0], swayFreq: [0.5, 1.2], alpha: [0.45, 0.9],
       windGain: 1.0, baseWind: 0, streak: false,
     },
-    // 폭설: 많고 빠르고 비스듬히, 꼬리가 생김
+    // 폭설: 바람에 쏠려 날리는 눈발, 가늘고 빠른 잔상 + 뿌연 시야
     blizzard: {
-      count: 1100, size: [0.9, 4.6], speed: [2.6, 5.6],
-      sway: [0.1, 0.5], swayFreq: [0.8, 1.6], alpha: [0.35, 0.85],
-      windGain: 2.4, baseWind: 1.4, streak: true,
+      count: 700, size: [0.7, 3.0], speed: [2.0, 4.4],
+      sway: [0.15, 0.5], swayFreq: [0.7, 1.4], alpha: [0.3, 0.7],
+      windGain: 1.9, baseWind: 1.0, streak: true, haze: true,
     },
   };
+
+  // 바닥에 쌓이는 눈: 가로 구간(bin)마다 쌓인 높이를 기록
+  const GROUND_BIN_W = 10;
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -52,6 +55,84 @@
     // 포인터 상태
     const ptr = { x: null, y: null, lastX: null, lastY: null, vx: 0, vy: 0 };
     let wind = 0;
+
+    // 바닥에 쌓인 눈
+    let ground = [];
+    let maxGround = 60;
+    let blizzardVignette = null;
+
+    function groundBins() { return ground.length; }
+
+    function resetGround() {
+      const n = Math.max(2, Math.ceil(W / GROUND_BIN_W) + 1);
+      ground = new Array(n).fill(0);
+      maxGround = clamp(H * 0.12, 18, 90);
+    }
+
+    function groundHeightAt(x) {
+      const n = groundBins();
+      if (!n) return 0;
+      const fi = clamp(x / GROUND_BIN_W, 0, n - 1);
+      const i0 = Math.floor(fi), i1 = Math.min(n - 1, i0 + 1);
+      const t = fi - i0;
+      return ground[i0] * (1 - t) + ground[i1] * t;
+    }
+
+    function pileAt(x, amt) {
+      const n = groundBins();
+      if (!n) return;
+      const i = Math.round(x / GROUND_BIN_W);
+      for (const [off, w] of [[0, 1], [-1, 0.45], [1, 0.45]]) {
+        const j = i + off;
+        if (j >= 0 && j < n) ground[j] = Math.min(maxGround, ground[j] + amt * w);
+      }
+    }
+
+    function settleGround(dt) {
+      const n = groundBins();
+      if (n < 3) return;
+      const k = 0.02 * dt;
+      for (let i = 1; i < n - 1; i++) {
+        const avg = (ground[i - 1] + ground[i + 1]) / 2;
+        ground[i] += (avg - ground[i]) * k;
+      }
+      // 마우스로 쓸어내기: 쌓인 눈 위를 지나가면 살짝 파임
+      if (mouseWind && ptr.x !== null) {
+        const surfaceY = H - groundHeightAt(ptr.x);
+        if (ptr.y > surfaceY - 18 && ptr.y < H + 10) {
+          const speed = clamp(Math.abs(ptr.vx) * 0.5, 0, 6);
+          pileAt(ptr.x, -(0.6 + speed) * dt);
+        }
+      }
+      for (let i = 0; i < n; i++) ground[i] = Math.max(0, ground[i]);
+    }
+
+    function drawGround() {
+      const n = groundBins();
+      if (n < 2) return;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H - ground[0]);
+      for (let i = 0; i < n; i++) {
+        ctx.lineTo(i * GROUND_BIN_W, H - ground[i]);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(0, H - maxGround, 0, H);
+      g.addColorStop(0, 'rgba(255,255,255,0.97)');
+      g.addColorStop(0.45, 'rgba(240,246,255,0.92)');
+      g.addColorStop(1, 'rgba(206,222,245,0.8)');
+      ctx.fillStyle = g;
+      ctx.globalAlpha = 1;
+      ctx.fill();
+      // 윗선 하이라이트
+      ctx.beginPath();
+      ctx.moveTo(0, H - ground[0]);
+      for (let i = 0; i < n; i++) ctx.lineTo(i * GROUND_BIN_W, H - ground[i]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
 
     function targetCount() {
       const area = (W * H) / (1440 * 900);
@@ -99,6 +180,8 @@
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       syncCount();
+      resetGround();
+      blizzardVignette = null;
     }
 
     function setMode(next) {
@@ -143,7 +226,9 @@
         ptr.vy *= Math.pow(0.85, dt);
         const gust = clamp(ptr.vy * 0.02, -0.6, 1.2); // 아래로 휘두르면 더 빨리 떨어짐
 
+        settleGround(dt);
         ctx.clearRect(0, 0, W, H);
+        drawGround();
 
         for (let i = 0; i < flakes.length; i++) {
           const f = flakes[i];
@@ -169,17 +254,25 @@
           f.x += vx * dt;
           f.y += vy * dt;
 
-          if (f.y > H + 20 || f.x < -60 || f.x > W + 60) { respawn(f); continue; }
+          if (f.x < -60 || f.x > W + 60) { respawn(f); continue; }
+          if (f.y >= H - groundHeightAt(f.x)) {
+            pileAt(f.x, 0.03 + f.r * 0.044); // 천천히, 몇십 분에 걸쳐 쌓이도록
+            respawn(f);
+            continue;
+          }
 
           if (m.streak) {
-            const len = 2.2 + f.z * 2.5;
-            ctx.globalAlpha = f.alpha * 0.55;
-            ctx.strokeStyle = '#fff';
-            ctx.lineWidth = f.r * 0.9;
+            const len = 2.6 + f.z * 3.2;
+            const tx = f.x - vx * len, ty = f.y - vy * len;
+            const trail = ctx.createLinearGradient(f.x, f.y, tx, ty);
+            trail.addColorStop(0, `rgba(255,255,255,${f.alpha * 0.5})`);
+            trail.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.strokeStyle = trail;
+            ctx.lineWidth = f.r * 0.7;
             ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.moveTo(f.x, f.y);
-            ctx.lineTo(f.x - vx * len, f.y - vy * len);
+            ctx.lineTo(tx, ty);
             ctx.stroke();
           }
           ctx.globalAlpha = f.alpha;
@@ -187,6 +280,17 @@
           ctx.drawImage(sprite, f.x - s / 2, f.y - s / 2, s, s);
         }
         ctx.globalAlpha = 1;
+
+        if (m.haze) {
+          if (!blizzardVignette) {
+            const vg = ctx.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.max(W, H) * 0.75);
+            vg.addColorStop(0, 'rgba(210,222,245,0)');
+            vg.addColorStop(1, 'rgba(210,222,245,0.16)');
+            blizzardVignette = vg;
+          }
+          ctx.fillStyle = blizzardVignette;
+          ctx.fillRect(0, 0, W, H);
+        }
       }
       requestAnimationFrame(frame);
     }
