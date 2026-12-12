@@ -1,6 +1,6 @@
 #!/bin/bash
 # 눈 온나 — macOS 삭제 스크립트
-# curl -fsSL https://raw.githubusercontent.com/YOUR-GITHUB-ID/nun-onna/main/uninstall-mac.sh | bash
+# curl -fsSL https://raw.githubusercontent.com/hyeyeon9/nun-onna/main/uninstall-mac.sh | bash
 set -uo pipefail
 
 APP_NAME="NunOnna"

@@ -1,9 +1,9 @@
 # 눈 온나 — Windows 설치 스크립트
-# powershell -c "irm https://raw.githubusercontent.com/YOUR-GITHUB-ID/nun-onna/main/install.ps1 | iex"
+# powershell -c "irm https://raw.githubusercontent.com/hyeyeon9/nun-onna/main/install.ps1 | iex"
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # 다운로드 속도 개선
 
-$Repo       = 'YOUR-GITHUB-ID/nun-onna'
+$Repo       = 'hyeyeon9/nun-onna'
 $AppName    = 'NunOnna'
 $InstallDir = Join-Path $env:LOCALAPPDATA $AppName
 $Exe        = Join-Path $InstallDir "$AppName.exe"

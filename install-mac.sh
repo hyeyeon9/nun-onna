@@ -1,9 +1,9 @@
 #!/bin/bash
 # 눈 온나 — macOS 설치 스크립트
-# curl -fsSL https://raw.githubusercontent.com/YOUR-GITHUB-ID/nun-onna/main/install-mac.sh | bash
+# curl -fsSL https://raw.githubusercontent.com/hyeyeon9/nun-onna/main/install-mac.sh | bash
 set -euo pipefail
 
-REPO="YOUR-GITHUB-ID/nun-onna"
+REPO="hyeyeon9/nun-onna"
 APP_NAME="NunOnna"
 INSTALL_DIR="$HOME/Applications"
 APP_PATH="$INSTALL_DIR/$APP_NAME.app"
