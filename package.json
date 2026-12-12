@@ -1,0 +1,52 @@
+{
+  "name": "nun-onna",
+  "productName": "NunOnna",
+  "version": "1.0.0",
+  "description": "바탕화면에 눈을 내리는 메뉴바 앱",
+  "main": "main.js",
+  "author": "연시",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac --arm64 --x64",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.yeonsi.nunonna",
+    "productName": "NunOnna",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**",
+      "assets/**"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.entertainment",
+      "identity": null,
+      "artifactName": "nun-onna-mac-${arch}.${ext}",
+      "extendInfo": {
+        "LSUIElement": true,
+        "CFBundleDisplayName": "눈 온나"
+      }
+    },
+    "win": {
+      "target": [
+        "zip"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "nun-onna-win-${arch}.${ext}"
+    }
+  }
+}
