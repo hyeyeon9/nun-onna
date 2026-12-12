@@ -256,7 +256,7 @@
 
           if (f.x < -60 || f.x > W + 60) { respawn(f); continue; }
           if (f.y >= H - groundHeightAt(f.x)) {
-            pileAt(f.x, 0.03 + f.r * 0.044); // 천천히, 몇십 분에 걸쳐 쌓이도록
+            pileAt(f.x, 0.4 + f.r * 0.6); // 금방 적당히 쌓이고, 다 차면 더 안 늘어남 (maxGround에서 멈춤)
             respawn(f);
             continue;
           }
